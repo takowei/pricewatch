@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal
 
+from sqlalchemy import Column, ForeignKey, Integer
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
 
@@ -28,7 +29,11 @@ class Alert(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
-    watchlist_id: int = Field(foreign_key="watchlists.id")
+    # SET NULL keeps alert history when its watchlist item is deleted.
+    watchlist_id: int | None = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("watchlists.id", ondelete="SET NULL"), nullable=True),
+    )
     product_id: int = Field(foreign_key="products.id", index=True)
     triggered_price: int
     reason: str = Field(max_length=32)  # "at_target" | "price_drop"

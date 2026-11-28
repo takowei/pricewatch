@@ -19,9 +19,7 @@ def get_watchlist_item(db: Session, item_id: int, user_id: int) -> Watchlist | N
 def list_watchlist(db: Session, user_id: int) -> list[Watchlist]:
     return list(
         db.exec(
-            select(Watchlist)
-            .where(Watchlist.user_id == user_id, Watchlist.is_active == True)  # noqa: E712
-            .order_by(Watchlist.created_at)
+            select(Watchlist).where(Watchlist.user_id == user_id).order_by(Watchlist.created_at)
         ).all()
     )
 

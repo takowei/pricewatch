@@ -10,7 +10,7 @@ from pydantic import BaseModel
 class AlertResponse(BaseModel):
     id: int
     user_id: int
-    watchlist_id: int
+    watchlist_id: int | None
     product_id: int
     triggered_price: int
     reason: str

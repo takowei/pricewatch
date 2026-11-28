@@ -14,6 +14,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -22,8 +23,16 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("JWT_SECRET", "test-secret-do-not-use-in-prod")
 
 import app.models  # noqa: F401, E402 — registers all tables in SQLModel.metadata
+from app.core.rate_limit import limiter  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """slowapi keeps counters in process memory; isolate tests from each other."""
+    limiter.reset()
+    yield
 
 
 @pytest.fixture()
@@ -34,6 +43,11 @@ def engine():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+
+    @event.listens_for(_engine, "connect")
+    def _enable_sqlite_fk(dbapi_conn, _record):  # SQLite ignores FKs unless asked
+        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
     SQLModel.metadata.create_all(_engine)
     yield _engine
     SQLModel.metadata.drop_all(_engine)

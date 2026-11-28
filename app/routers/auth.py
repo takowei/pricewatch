@@ -20,7 +20,12 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-def register(body: RegisterRequest, db: Session = Depends(get_db)) -> TokenResponse:
+@limiter.limit("20/minute")
+def register(
+    request: Request,  # required by slowapi
+    body: RegisterRequest,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
     return auth_service.register(db, email=body.email, password=body.password)
 
 
@@ -35,5 +40,10 @@ def login(
 
 
 @router.post("/refresh", response_model=AccessTokenResponse)
-def refresh(body: RefreshRequest) -> AccessTokenResponse:
-    return auth_service.refresh_access_token(body.refresh_token)
+@limiter.limit("30/minute")
+def refresh(
+    request: Request,  # required by slowapi
+    body: RefreshRequest,
+    db: Session = Depends(get_db),
+) -> AccessTokenResponse:
+    return auth_service.refresh_access_token(db, body.refresh_token)

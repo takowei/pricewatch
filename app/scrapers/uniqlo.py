@@ -80,20 +80,21 @@ def _parse_colors(style_text: list[str]) -> list[str]:
 
 
 def _parse_product(raw: dict[str, Any], category: str, scraped_at: str) -> ScrapedProduct:
-    code = raw.get("productCode", raw.get("code", ""))
-    original = int(raw.get("originPrice", 0))
-    sale = int(raw.get("minPrice", raw.get("originPrice", 0)))
+    # External JSON may carry explicit nulls; ``.get(k, default)`` would pass them through.
+    code = raw.get("productCode") or raw.get("code") or ""
+    original = int(raw.get("originPrice") or 0)
+    sale = int(raw.get("minPrice") or original)
     discount = round((1 - sale / original) * 100) if original > 0 else 0
-    main_pic = raw.get("mainPic", "").replace("/hmall/test/", "/hmall/")
+    main_pic = (raw.get("mainPic") or "").replace("/hmall/test/", "/hmall/")
     return ScrapedProduct(
         brand="uniqlo",
         category=category,
-        name=raw.get("name", ""),
+        name=raw.get("name") or "",
         original_price=original,
         sale_price=sale,
         discount=discount,
-        sizes=[_SIZE_MAP.get(s, s) for s in raw.get("size", [])],
-        colors=_parse_colors(raw.get("styleText", [])),
+        sizes=[_SIZE_MAP.get(s, s) for s in raw.get("size") or []],
+        colors=_parse_colors(raw.get("styleText") or []),
         image_url=f"https://www.uniqlo.com{main_pic}" if main_pic else "",
         product_url=(f"https://www.uniqlo.com/tw/zh_TW/product-detail.html?productCode={code}"),
         scraped_at=scraped_at,
@@ -130,7 +131,11 @@ class UniqloScraper:
             ]
             for page_products in pages_data:
                 for raw in page_products:
-                    p = _parse_product(raw, label, scraped_at)
+                    try:
+                        p = _parse_product(raw, label, scraped_at)
+                    except (TypeError, ValueError, AttributeError) as exc:
+                        logger.warning("UNIQLO skipped malformed product: %s", exc)
+                        continue
                     if p.product_url not in seen_urls:
                         seen_urls.add(p.product_url)
                         results.append(p)

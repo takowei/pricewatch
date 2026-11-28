@@ -39,7 +39,7 @@ class PendingAlert:
 def _prev_price(history: list[PriceHistory], today: date) -> int | None:
     """Return the most recent sale_price recorded before *today*, or None."""
     for record in reversed(history):
-        if record.recorded_date != today and record.sale_price is not None:
+        if record.recorded_date < today and record.sale_price is not None:
             return record.sale_price
     return None
 

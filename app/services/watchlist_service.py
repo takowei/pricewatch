@@ -27,19 +27,16 @@ def update_item(
     db: Session,
     user_id: int,
     item_id: int,
-    keyword: str | None,
-    max_price: int | None,
-    is_active: bool | None,
+    updates: dict,
 ) -> Watchlist:
+    """Apply only the fields present in *updates*.
+
+    An explicit ``max_price: None`` clears the target price; ``keyword`` and
+    ``is_active`` are NOT NULL columns, so an explicit null for them is ignored.
+    """
     item = _get_owned_or_404(db, item_id, user_id)
-    updates = {}
-    if keyword is not None:
-        updates["keyword"] = keyword
-    if max_price is not None:
-        updates["max_price"] = max_price
-    if is_active is not None:
-        updates["is_active"] = is_active
-    return update_watchlist_item(db, item, **updates)
+    fields = {k: v for k, v in updates.items() if k == "max_price" or v is not None}
+    return update_watchlist_item(db, item, **fields)
 
 
 def remove_item(db: Session, user_id: int, item_id: int) -> None:

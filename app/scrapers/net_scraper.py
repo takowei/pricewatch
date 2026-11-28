@@ -90,34 +90,37 @@ def _extract_products(soup: BeautifulSoup) -> list[dict]:
 
 
 def _parse_product(
-    raw: dict[str, Any], category: str, scraped_at: str, promo_url: str
+    raw: dict[str, Any], category: str, scraped_at: str, promo_url: str, parent_id: str = ""
 ) -> ScrapedProduct:
-    original = int(float(raw.get("fake_price", 0)))
-    sale = int(float(raw.get("promotion_price", original)))
+    # product_url is the DB upsert key: every product on a promo page must get its own,
+    # otherwise they all overwrite one row. The fragment keeps the link valid.
+    product_url = f"{promo_url}#{parent_id}" if parent_id else promo_url
+    original = int(float(raw.get("fake_price") or 0))
+    sale = int(float(raw.get("promotion_price") or original))
     discount = round((1 - sale / original) * 100) if original > 0 else 0
 
-    sizes_raw = raw.get("sizes", [])
+    sizes_raw = raw.get("sizes") or []
     seen_sizes: list[str] = []
     seen_colors: list[str] = []
     for s in sizes_raw:
-        sz = s.get("size", "")
+        sz = s.get("size") or ""
         if sz and sz not in seen_sizes:
             seen_sizes.append(sz)
-        color = re.sub(r"^\d+", "", s.get("color", "")).strip()
+        color = re.sub(r"^\d+", "", s.get("color") or "").strip()
         if color and color not in seen_colors:
             seen_colors.append(color)
 
     return ScrapedProduct(
         brand="net",
         category=category,
-        name=raw.get("name", ""),
+        name=raw.get("name") or "",
         original_price=original,
         sale_price=sale,
         discount=discount,
         sizes=seen_sizes,
         colors=seen_colors,
-        image_url=raw.get("image400", {}).get("file_name", ""),
-        product_url=promo_url,
+        image_url=(raw.get("image400") or {}).get("file_name") or "",
+        product_url=product_url,
         scraped_at=scraped_at,
     )
 
@@ -136,13 +139,16 @@ def _scrape_promotion(promo_id: int, scraped_at: str) -> list[ScrapedProduct]:
             continue
         seen.add(pid)
         try:
-            original = float(raw.get("fake_price", 0))
-            promo = float(raw.get("promotion_price", original))
+            original = float(raw.get("fake_price") or 0)
+            promo = float(raw.get("promotion_price") or original)
         except (TypeError, ValueError):
             continue
         if promo >= original:
             continue
-        results.append(_parse_product(raw, category, scraped_at, url))
+        try:
+            results.append(_parse_product(raw, category, scraped_at, url, pid))
+        except (TypeError, ValueError, AttributeError) as exc:
+            logger.warning("NET skipped malformed product %s: %s", pid, exc)
     return results
 
 

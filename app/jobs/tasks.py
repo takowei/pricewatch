@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import datetime, timezone
 
 from sqlmodel import Session
 
@@ -47,7 +47,7 @@ def scrape_all() -> None:
         ingest_products(db, scraped)
 
         # 3. Detect alerts
-        today = date.today()
+        today = datetime.now(tz=timezone.utc).date()
         products = list_products(db, limit=10_000)
         history_map = {p.id: get_price_history(db, p.id) for p in products if p.id}
         watchlists = list_all_active_watchlists(db)

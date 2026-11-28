@@ -53,6 +53,9 @@ def test_notify_skipped_when_no_token(db: Session):
 def test_notify_sends_pending_and_marks_notified(db: Session):
     """Creates an unnotified alert and verifies Telegram is called once."""
     user = make_user(db, email="tg@b.com")
+    user.telegram_chat_id = "555"
+    db.add(user)
+    db.commit()
     wl = make_watchlist(db, user_id=user.id, keyword="Pants")
     product = make_product(db, product_url="https://example.com/tg-p")
 
@@ -73,12 +76,11 @@ def test_notify_sends_pending_and_marks_notified(db: Session):
             telegram_bot_token="fake-token",
             telegram_chat_id="12345",
         )
-        # patch get_user_by_id to return user with no per-user chat_id
-        with patch("app.services.notify_service.get_user_by_id", return_value=user):
-            sent = notify_pending_alerts(db)
+        sent = notify_pending_alerts(db)
 
     assert sent == 1
     mock_send.assert_called_once()
+    assert mock_send.call_args.args[1] == "555"
 
     # Alert should now be marked is_notified=True
     from sqlmodel import select
@@ -116,6 +118,34 @@ def test_notify_skips_alert_already_notified(db: Session):
         mock_cfg.return_value = MagicMock(
             telegram_bot_token="fake-token",
             telegram_chat_id="12345",
+        )
+        sent = notify_pending_alerts(db)
+
+    assert sent == 0
+    mock_send.assert_not_called()
+
+
+def test_notify_does_not_fall_back_to_global_chat_id(db: Session):
+    """A user without their own chat_id must NOT leak alerts to the operator's chat."""
+    user = make_user(db, email="nochat@b.com")  # telegram_chat_id is None
+    wl = make_watchlist(db, user_id=user.id, keyword="Pants")
+    product = make_product(db, product_url="https://example.com/nochat-p")
+    create_alert_if_new(
+        db,
+        user_id=user.id,
+        watchlist_id=wl.id,
+        product_id=product.id,
+        triggered_price=590,
+        reason="at_target",
+    )
+
+    with (
+        patch("app.services.notify_service.get_settings") as mock_cfg,
+        patch("app.services.notify_service._send_telegram", return_value=True) as mock_send,
+    ):
+        mock_cfg.return_value = MagicMock(
+            telegram_bot_token="fake-token",
+            telegram_chat_id="OPERATOR-CHAT",
         )
         sent = notify_pending_alerts(db)
 

@@ -76,7 +76,7 @@ def list_products(
         q = q.where(Product.brand == brand)
     if keyword:
         q = q.where(Product.name.ilike(f"%{keyword}%"))  # type: ignore[union-attr]
-    q = q.offset(offset).limit(limit)
+    q = q.order_by(Product.id).offset(offset).limit(limit)  # type: ignore[arg-type]
     return list(db.exec(q).all())
 
 

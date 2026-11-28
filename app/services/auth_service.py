@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sqlmodel import Session
 
 from app.core.security import create_token, decode_token, hash_password, verify_password
-from app.repositories.user_repo import create_user, get_user_by_email
+from app.repositories.user_repo import create_user, get_user_by_email, get_user_by_id
 from app.schemas.auth import AccessTokenResponse, TokenResponse
 
 
@@ -39,7 +39,7 @@ def login(db: Session, email: str, password: str) -> TokenResponse:
     return _issue_tokens(str(user.id))
 
 
-def refresh_access_token(refresh_token: str) -> AccessTokenResponse:
+def refresh_access_token(db: Session, refresh_token: str) -> AccessTokenResponse:
     try:
         user_id = decode_token(refresh_token, expected_type="refresh")
     except jwt.ExpiredSignatureError as exc:
@@ -52,6 +52,16 @@ def refresh_access_token(refresh_token: str) -> AccessTokenResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid refresh token",
         ) from exc
+    invalid = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid refresh token",
+    )
+    try:
+        user = get_user_by_id(db, int(user_id))
+    except ValueError as exc:
+        raise invalid from exc
+    if user is None or not user.is_active:
+        raise invalid
     return AccessTokenResponse(access_token=create_token(user_id, "access"))
 
 

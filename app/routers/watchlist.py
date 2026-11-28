@@ -46,9 +46,7 @@ def update_item(
         db,
         user_id=current_user.id,  # type: ignore[arg-type]
         item_id=item_id,
-        keyword=body.keyword,
-        max_price=body.max_price,
-        is_active=body.is_active,
+        updates=body.model_dump(exclude_unset=True),
     )
 
 

@@ -24,7 +24,7 @@ def update_me(
     current_user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> User:
-    updates = body.model_dump(exclude_none=True)
+    updates = body.model_dump(exclude_unset=True)
     if not updates:
         return current_user
     return update_user(db, current_user, **updates)

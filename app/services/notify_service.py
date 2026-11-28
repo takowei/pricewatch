@@ -71,11 +71,10 @@ def notify_pending_alerts(db: Session) -> int:
 
     sent = 0
     for alert in pending_alerts:
-        # Determine chat_id: prefer per-user, fall back to global config
+        # Only the alert owner's own chat_id is used: a global fallback would leak
+        # every unbound user's alerts into the operator's private chat.
         user = get_user_by_id(db, alert.user_id)
-        chat_id = (
-            user.telegram_chat_id if user and user.telegram_chat_id else ""
-        ) or cfg.telegram_chat_id
+        chat_id = user.telegram_chat_id if user and user.telegram_chat_id else ""
         if not chat_id:
             logger.debug("No chat_id for user_id=%d; skipping", alert.user_id)
             continue

@@ -29,7 +29,7 @@ def upgrade() -> None:
             "created_at",
             sa.DateTime(timezone=True),
             nullable=False,
-            server_default=sa.text("now()"),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
         sa.UniqueConstraint("email", name="uq_users_email"),
     )
@@ -50,7 +50,7 @@ def upgrade() -> None:
             "last_scraped_at",
             sa.DateTime(timezone=True),
             nullable=False,
-            server_default=sa.text("now()"),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
         sa.UniqueConstraint("product_url", name="uq_products_url"),
     )
@@ -67,7 +67,7 @@ def upgrade() -> None:
             "created_at",
             sa.DateTime(timezone=True),
             nullable=False,
-            server_default=sa.text("now()"),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
         sa.UniqueConstraint("product_id", "recorded_date", name="uq_product_date"),
     )
@@ -85,7 +85,7 @@ def upgrade() -> None:
             "created_at",
             sa.DateTime(timezone=True),
             nullable=False,
-            server_default=sa.text("now()"),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
     )
     op.create_index("ix_watchlists_user_id", "watchlists", ["user_id"])
@@ -103,7 +103,7 @@ def upgrade() -> None:
             "created_at",
             sa.DateTime(timezone=True),
             nullable=False,
-            server_default=sa.text("now()"),
+            server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
         sa.UniqueConstraint("user_id", "product_id", "triggered_price", name="uq_alert_dedup"),
     )
