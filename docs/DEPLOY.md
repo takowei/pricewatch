@@ -38,9 +38,9 @@ That's it. The script handles everything from step 3 onwards.
 | bash                  | any     | ships with WSL                                                              |
 | ssh + scp             | any     | ships with WSL                                                              |
 | openssl               | any     | for JWT_SECRET generation (fallback: set manually)                          |
-| `sol-grid-trader.pem` | —       | same key as the trading box; must be in repo root or `SSH_KEY=/path/to/key` |
+| SSH private key       | —       | set `SSH_KEY=/path/to/key` (required)                                       |
 
-### Remote box (<DEPLOY_HOST_IP> — Ubuntu)
+### Remote box (Ubuntu)
 
 Install once, then the script handles the rest:
 
@@ -80,7 +80,8 @@ Port 5432 (postgres) does **not** need to be public — it's container-internal 
 | `TELEGRAM_CHAT_ID`            | No       | `` (empty)            | Required if bot token is set                                     |
 | `APP_ENV`                     | No       | `production`          | App environment tag                                              |
 | `LOG_LEVEL`                   | No       | `INFO`                | Uvicorn + app log level                                          |
-| `SSH_KEY`                     | No       | `sol-grid-trader.pem` | Path to SSH private key                                          |
+| `SSH_KEY`                     | Yes      | —                     | Path to SSH private key                                          |
+| `AWS_HOST`                    | Yes      | —                     | Remote login, e.g. `user@host`                                   |
 | `APP_PORT`                    | No       | `8000`                | Host port to expose                                              |
 
 All secrets flow: **local shell env → remote `.env` (chmod 600) → container**.
@@ -108,15 +109,15 @@ and the `pgdata` volume is preserved (your data survives).
 ## After Deployment
 
 ```
-Live app  : http://<DEPLOY_HOST_IP>:8000
-Swagger UI: http://<DEPLOY_HOST_IP>:8000/docs
+Live app  : http://<host>:8000
+Swagger UI: http://<host>:8000/docs
 ```
 
 ### Useful box commands
 
 ```bash
 # ssh in
-ssh -i sol-grid-trader.pem ubuntu@<DEPLOY_HOST_IP>
+ssh -i "$SSH_KEY" "$AWS_HOST"
 
 # on the box:
 cd /home/ubuntu/pricewatch
@@ -141,7 +142,7 @@ Just re-run `deploy_aws.sh` from your local machine — it repacks, ships, and r
 The app container may still be initialising. Wait 10–20 s and retry:
 
 ```bash
-ssh -i sol-grid-trader.pem ubuntu@<DEPLOY_HOST_IP> \
+ssh -i "$SSH_KEY" "$AWS_HOST" \
   "curl -s http://localhost:8000/health"
 ```
 

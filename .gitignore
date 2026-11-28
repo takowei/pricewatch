@@ -16,3 +16,9 @@ pricewatch_dev.db
 # local AI-assistant notes and settings
 CLAUDE.md
 .claude/
+
+# secrets
+.env.*
+!.env.example
+*.pem
+*.key

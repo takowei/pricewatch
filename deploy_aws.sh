@@ -9,7 +9,8 @@
 #     export POSTGRES_PASSWORD='your-strong-password'
 #     export TELEGRAM_BOT_TOKEN='123456:ABC...'   # optional; leave unset to skip alerts
 #     export TELEGRAM_CHAT_ID='your_chat_id'      # optional
-#     # SSH_KEY defaults to sol-grid-trader.pem in this dir
+#     export AWS_HOST='user@host'                 # required
+#     export SSH_KEY=/path/to/key                 # required
 #     bash deploy_aws.sh
 #
 # Re-run at any time to update code (idempotent).
@@ -24,8 +25,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # ── Config ────────────────────────────────────────────────────────────────────
-AWS_HOST="ubuntu@<DEPLOY_HOST_IP>"
-SSH_KEY="${SSH_KEY:-sol-grid-trader.pem}"
+AWS_HOST="${AWS_HOST:?set AWS_HOST=user@host}"
+SSH_KEY="${SSH_KEY:?set SSH_KEY=/path/to/key}"
 REMOTE_DIR="/home/ubuntu/pricewatch"
 APP_PORT="${APP_PORT:-8000}"
 SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10)
@@ -35,7 +36,7 @@ echo "=== PriceWatch AWS deploy — $(date -u) ==="
 
 if [ ! -f "$SSH_KEY" ]; then
     echo "ERROR: SSH key '$SSH_KEY' not found." >&2
-    echo "  Put sol-grid-trader.pem here, or: export SSH_KEY=/path/to/key" >&2
+    echo "  Set SSH_KEY to the path of your private key." >&2
     exit 1
 fi
 
@@ -62,6 +63,9 @@ TARBALL="$(mktemp "${TMPDIR:-/tmp}/pricewatch.XXXXXX.tgz")"
 tar \
     --exclude='./.git' \
     --exclude='./.env' \
+    --exclude='.env.*' \
+    --exclude='*.pem' \
+    --exclude='*.key' \
     --exclude='./__pycache__' \
     --exclude='./app/__pycache__' \
     --exclude='./alembic/__pycache__' \
@@ -175,8 +179,8 @@ fi
 
 echo ""
 echo "=== Done. ==="
-echo "  Live app  : http://<DEPLOY_HOST_IP>:${APP_PORT}"
-echo "  Swagger UI: http://<DEPLOY_HOST_IP>:${APP_PORT}/docs"
+echo "  Live app  : http://${AWS_HOST#*@}:${APP_PORT}"
+echo "  Swagger UI: http://${AWS_HOST#*@}:${APP_PORT}/docs"
 echo ""
 echo "  Useful commands on box (ssh -i $SSH_KEY $AWS_HOST):"
 echo "    docker compose -f $REMOTE_DIR/docker-compose.yml logs -f app"
