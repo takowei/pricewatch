@@ -13,14 +13,22 @@ jobs:
   deploy:
     name: SSH deploy to production
     runs-on: ubuntu-latest
+    # workflow_run also fires for CI runs of fork PRs whose head branch is "main";
+    # only deploy CI runs that came from a push to this repository.
     if: >
       github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     steps:
       - name: Check required secrets are set
         id: secrets_check
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
-          if [ -n "${{ secrets.DEPLOY_HOST }}" ] && [ -n "${{ secrets.DEPLOY_SSH_KEY }}" ] && [ -n "${{ secrets.DEPLOY_USER }}" ]; then
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_SSH_KEY" ] && [ -n "$DEPLOY_USER" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -42,10 +50,25 @@ jobs:
             git reset --hard origin/main
             docker compose build
             docker compose up -d
-            docker compose exec -T app python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"
+            # The app needs a few seconds (migrations, startup) before /health answers.
+            ok=0
+            for _ in $(seq 1 30); do
+              if docker compose exec -T app python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)" >/dev/null 2>&1; then
+                ok=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::/health did not return 200 within 60s"
+              docker compose logs --tail=50 app
+              exit 1
+            fi
 
             # Rebuild the frontend static bundle (Caddy serves it from a
-            # bind-mounted directory, see DEPLOY-RUNBOOK.md).
+            # bind-mounted directory, see DEPLOY-RUNBOOK.md). Non-interactive SSH
+            # does not read ~/.bashrc, so add bun's install dir explicitly.
+            export PATH="$HOME/.bun/bin:$PATH"
             if command -v bun >/dev/null 2>&1; then
               cd frontend
               bun install --frozen-lockfile

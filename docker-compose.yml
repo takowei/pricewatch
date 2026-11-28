@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: pricewatch
       POSTGRES_USER: pricewatch
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,9 +22,15 @@ services:
     container_name: pricewatch-app
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://pricewatch:${POSTGRES_PASSWORD:-changeme}@postgres:5432/pricewatch
+      # Trust X-Forwarded-For only from private (docker) networks, so the rate limiter
+      # sees real client IPs behind Caddy but clients cannot spoof them directly.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      DATABASE_URL: postgresql+psycopg://pricewatch:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/pricewatch
+    # Loopback only: Caddy reaches the app over the "edge" network, and a published
+    # 0.0.0.0 port bypasses the host firewall (Docker edits iptables directly).
+    # Set APP_BIND=0.0.0.0 only for a deploy with no reverse proxy in front.
     ports:
-      - "8000:8000"
+      - "${APP_BIND:-127.0.0.1}:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,7 +39,7 @@ services:
       - edge
     # Run migrations then start app
     command: >
-      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers"
 
 volumes:
   pgdata:

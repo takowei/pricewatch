@@ -84,7 +84,7 @@ pricewatch/
 | PATCH  | /watchlist/{id}        | 修改                                   | ✓           |
 | DELETE | /watchlist/{id}        | 刪除                                   | ✓           |
 | GET    | /alerts                | 我的警示（分頁，新→舊）                | ✓           |
-| POST   | /admin/scrape          | 手動觸發爬蟲（示範用，admin 限制）     | ✓           |
+| POST   | /admin/scrape          | 手動觸發爬蟲（X-Admin-Key，未設定則停用） | ✗           |
 
 FastAPI 自動產 /docs + /openapi.json → README 放截圖。
 

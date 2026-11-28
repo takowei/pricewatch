@@ -117,7 +117,8 @@ ensure_env_file() {
     if [ ! -f "$dir/$example" ]; then
         die "$dir/$example not found — can't seed .env."
     fi
-    cp "$dir/$example" "$dir/.env"
+    (umask 077 && cp "$dir/$example" "$dir/.env")
+    chmod 600 "$dir/.env"
     warn "wrote $dir/.env from $example with PLACEHOLDER values."
     warn "  -> edit $dir/.env with real secrets, then re-run this script."
     return 1
