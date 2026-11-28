@@ -58,7 +58,7 @@ export function ProductsPage() {
     setLoading(true);
     setError(null);
     productsApi
-      .list({ limit: 200 })
+      .listAll()
       .then((data) => {
         setAllProducts(data);
         setLoading(false);

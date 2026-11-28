@@ -19,6 +19,18 @@ import type {
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
+// FastAPI returns `detail` as a string, or as a list of {msg, loc} for 422s.
+function formatDetail(detail: unknown): string | null {
+  if (typeof detail === "string") return detail || null;
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((d) => (d && typeof d === "object" && "msg" in d ? String(d.msg) : ""))
+      .filter(Boolean);
+    return msgs.length > 0 ? msgs.join("; ") : null;
+  }
+  return null;
+}
+
 // ── low-level fetch ────────────────────────────────────────────────────────
 
 async function request<T>(
@@ -52,8 +64,8 @@ async function request<T>(
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = String(body.detail);
+      const body = (await res.json()) as { detail?: unknown };
+      detail = formatDetail(body.detail) ?? detail;
     } catch {
       // ignore parse error
     }
@@ -92,20 +104,34 @@ export const auth = {
     return request<TokenResponse>("/auth/register", {
       method: "POST",
       body: JSON.stringify({ email, password }),
-    });
+    }, false);
   },
 
   login(email: string, password: string): Promise<TokenResponse> {
+    // retry=false: a 401 here means wrong credentials, not an expired session,
+    // so do not refresh/redirect (that reloaded the page and hid the error).
     return request<TokenResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
-    });
+    }, false);
   },
 };
 
 // ── products ──────────────────────────────────────────────────────────────
 
+const PRODUCT_PAGE_SIZE = 200; // backend maximum per request
+
 export const products = {
+  // Walk every page so the client-side filters see the whole catalogue.
+  async listAll(): Promise<ProductResponse[]> {
+    const all: ProductResponse[] = [];
+    for (let offset = 0; ; offset += PRODUCT_PAGE_SIZE) {
+      const page = await products.list({ offset, limit: PRODUCT_PAGE_SIZE });
+      all.push(...page);
+      if (page.length < PRODUCT_PAGE_SIZE) return all;
+    }
+  },
+
   list(
     params: {
       brand?: string;
