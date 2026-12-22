@@ -29,6 +29,10 @@ def ingest_products(db: Session, scraped: list[ScrapedProduct]) -> int:
     today = _today_utc()
     count = 0
     for item in scraped:
+        if not item.sale_price or item.sale_price <= 0:
+            # Scrapers yield 0 when the source carries no price: keep the last known one.
+            logger.warning("ingest: skipped %s (no usable price)", item.product_url)
+            continue
         product_data = {
             "brand": item.brand,
             "name": item.name,
