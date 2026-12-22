@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlmodel import Session, select
 
@@ -78,6 +78,11 @@ def list_products(
         q = q.where(Product.name.ilike(f"%{keyword}%"))  # type: ignore[union-attr]
     q = q.order_by(Product.id).offset(offset).limit(limit)  # type: ignore[arg-type]
     return list(db.exec(q).all())
+
+
+def list_products_seen_since(db: Session, since: datetime) -> list[Product]:
+    """Products updated by a scrape at or after `since`."""
+    return list(db.exec(select(Product).where(Product.last_scraped_at >= since)).all())
 
 
 def get_price_history(db: Session, product_id: int) -> list[PriceHistory]:

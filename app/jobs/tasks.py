@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from sqlmodel import Session
 
 from app.db.session import get_engine
-from app.repositories.product_repo import get_price_history, list_products
+from app.repositories.product_repo import get_price_history, list_products_seen_since
 from app.repositories.watchlist_repo import list_all_active_watchlists
 from app.scrapers.net_scraper import NetScraper
 from app.scrapers.uniqlo import UniqloScraper
@@ -26,6 +26,7 @@ def scrape_all() -> None:
     independent of any request context.
     """
     logger.info("scrape_all: starting")
+    started = datetime.now(tz=timezone.utc)
 
     # 1. Scrape
     scraped = []
@@ -48,7 +49,8 @@ def scrape_all() -> None:
 
         # 3. Detect alerts
         today = datetime.now(tz=timezone.utc).date()
-        products = list_products(db, limit=10_000)
+        # Only what this run actually saw: older rows hold prices that may be gone.
+        products = list_products_seen_since(db, started)
         history_map = {p.id: get_price_history(db, p.id) for p in products if p.id}
         watchlists = list_all_active_watchlists(db)
         pending = detect_alerts(products, history_map, watchlists, today)
